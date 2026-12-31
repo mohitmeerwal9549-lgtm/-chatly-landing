@@ -1,0 +1,1 @@
+User-agent: *\nAllow: /\n\nSitemap: https://willowy-dieffenbachia-75fcf2.netlify.app/sitemap.xml\n
