@@ -1,0 +1,36 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Global Arena 4 Player</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#091225;color:#fff;font-family:system-ui;padding:14px}main{max-width:900px;margin:auto}h1{font-size:24px}section{background:#14213b;border:1px solid #334767;border-radius:15px;padding:14px;margin:12px 0}
+input,button{font:inherit;border:0;border-radius:9px;padding:11px}input{width:140px}button{background:#7567ff;color:white;font-weight:700}canvas{width:100%;background:linear-gradient(#20395c 60%,#344967 60%);border-radius:14px;border:2px solid #52688a;touch-action:none}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.muted{color:#b9c6dd;font-size:13px}#controls button{min-width:65px;padding:15px;background:#2b4165}#players{display:flex;gap:8px;flex-wrap:wrap}.tag{background:#263b5d;border-radius:9px;padding:8px;font-size:13px}
+</style></head><body><main><h1>🌍 GLOBAL ARENA — 4 PLAYER ONLINE</h1>
+<section><div class="row"><input id="name" placeholder="Your name"><input id="room" placeholder="Room code"><button id="join">Create / Join Room</button></div><p class="muted">Create a room and share its code with 3 friends. Four real players are required to start.</p><b id="msg">Not connected</b><div id="players"></div></section>
+<canvas id="c" width="960" height="460"></canvas>
+<section><div class="row" id="controls"><button id="left">◀ LEFT</button><button id="right">RIGHT ▶</button><button id="jump">⬆ JUMP</button><button id="attack">✨ SPECIAL</button><button id="next">NEXT ROUND</button></div><p class="muted">Desktop: A/D or arrow keys to move, W/Up to jump, Space to attack. Mobile: use buttons.</p></section></main>
+<script src="/socket.io/socket.io.js"></script><script>
+const socket=io();const c=document.getElementById('c'),ctx=c.getContext('2d');let room='',me=-1,players=[],round=1,started=false,px=120,py=0,face=1,vy=0,held={};
+const chars=['🇮🇳 Modi','🇮🇹 Meloni','🦅 Eagle','🦁 Lion'],cols=['#f49a42','#52c5a1','#7e91ff','#f0759c'];
+function say(t){document.getElementById('msg').textContent=t}
+document.getElementById('join').onclick=()=>{socket.emit('joinRoom',{room:document.getElementById('room').value,playerName:document.getElementById('name').value})};
+socket.on('connect',()=>say('Connected to game server. Create or join a room.'));
+socket.on('joined',d=>{room=d.room;me=d.slot;players=d.players;round=d.round;document.getElementById('room').value=room;say('Joined room '+room+' as '+chars[me]+'. Share this code with friends!');renderPlayers();draw()});
+socket.on('joinError',say);
+socket.on('state',d=>{players=d.players;round=d.round;started=d.started;renderPlayers();draw();say(started?'All four players connected — FIGHT!':'Waiting for 4 players ('+players.length+'/4)')});
+socket.on('playerMoved',d=>{let p=players.find(x=>x.id===d.id);if(p)Object.assign(p,{x:d.x,y:d.y,face:d.face});draw()});
+socket.on('hit',d=>{let p=players.find(x=>x.id===d.id);if(p)p.hp=d.hp;draw();say(d.by+' landed a comic special hit!')});
+socket.on('matchStart',()=>say('Match started! Round '+round));
+socket.on('matchOver',()=>say('Match complete! Three rounds played.'));
+function renderPlayers(){document.getElementById('players').innerHTML=players.map(p=>'<span class="tag">'+chars[p.slot]+' · HP '+p.hp+'</span>').join('')}
+function draw(){ctx.clearRect(0,0,960,460);ctx.fillStyle='#d9e5ff';ctx.font='bold 20px system-ui';ctx.textAlign='center';ctx.fillText('GLOBAL ARENA  •  ROUND '+round+' / 3',480,35);ctx.fillStyle='#52698c';ctx.fillRect(0,365,960,95);
+players.forEach(p=>{ctx.fillStyle=cols[p.slot];ctx.fillRect(p.x-22,290-p.y,44,75);ctx.fillStyle='#f0c7a7';ctx.beginPath();ctx.arc(p.x,270-p.y,22,0,7);ctx.fill();ctx.fillStyle='white';ctx.font='bold 15px system-ui';ctx.fillText(chars[p.slot],p.x,235-p.y);ctx.fillStyle='#253653';ctx.fillRect(p.x-30,215-p.y,60,6);ctx.fillStyle='#65e0a0';ctx.fillRect(p.x-30,215-p.y,60*p.hp/100,6)});}
+function send(){if(me<0||!started)return;px=Math.max(35,Math.min(925,px));socket.emit('move',{x:px,y:py,face})}
+function step(){if(me>=0&&started){if(held.left){px-=4;face=-1}if(held.right){px+=4;face=1}py+=vy;vy-=.7;if(py<0){py=0;vy=0}send()}requestAnimationFrame(step)}
+function bind(id,key){let el=document.getElementById(id);['touchstart','mousedown'].forEach(ev=>el.addEventListener(ev,e=>{e.preventDefault();held[key]=true}));['touchend','mouseup','mouseleave','touchcancel'].forEach(ev=>el.addEventListener(ev,()=>held[key]=false))}
+bind('left','left');bind('right','right');
+document.getElementById('jump').onclick=()=>{if(py===0)vy=11};
+document.getElementById('attack').onclick=()=>{if(started)socket.emit('attack')};
+document.getElementById('next').onclick=()=>socket.emit('nextRound');
+onkeydown=e=>{if(e.key==='ArrowLeft'||e.key==='a')held.left=true;if(e.key==='ArrowRight'||e.key==='d')held.right=true;if(e.key===' '){socket.emit('attack')}if(e.key==='ArrowUp'||e.key==='w'){if(py===0)vy=11}};
+onkeyup=e=>{if(e.key==='ArrowLeft'||e.key==='a')held.left=false;if(e.key==='ArrowRight'||e.key==='d')held.right=false};
+draw();step();
+</script></body></html>
